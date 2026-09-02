@@ -3,6 +3,7 @@ pyproject.toml
 src/pinelabs_offer_discovery/__init__.py
 src/pinelabs_offer_discovery/py.typed
 src/pinelabs_offer_discovery/client/__init__.py
+src/pinelabs_offer_discovery/client/auth_manager.py
 src/pinelabs_offer_discovery/client/offer_discovery_client.py
 src/pinelabs_offer_discovery/config/__init__.py
 src/pinelabs_offer_discovery/config/environments.py

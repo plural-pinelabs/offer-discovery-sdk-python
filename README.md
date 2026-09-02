@@ -7,7 +7,7 @@ Pinepg's `POST /api/affordability/v2/offer/discovery` endpoint in `UAT` or
 ## Installation
 
 ```bash
-pip install pinelabs-offer-discovery-sdk
+pip install pinelabs-offer-discovery-sdk==1.0.0
 ```
 
 Import module: `pinelabs_offer_discovery`. Requires Python 3.9 or newer.

@@ -1,6 +1,6 @@
 Metadata-Version: 2.4
 Name: pinelabs-offer-discovery-sdk
-Version: 0.1.0
+Version: 1.0.0
 Summary: Pine Labs Online Offer Discovery SDK — affordability offer discovery client for Pinepg (Python)
 Author: Pine Labs Online
 License: MIT
@@ -24,13 +24,13 @@ Requires-Dist: pytest>=7; extra == "dev"
 # Pine Labs Online Offer Discovery SDK (Python)
 
 Python SDK for Pine Labs Online's affordability/offer discovery API. It calls
-Pinepg's `POST /api/affordability/v2/offer/discovery` endpoint across `DEV`,
-`UAT`, and `PROD` environments and returns normalized offer data.
+Pinepg's `POST /api/affordability/v2/offer/discovery` endpoint in `UAT` or
+`PROD` and returns normalized offer data.
 
 ## Installation
 
 ```bash
-pip install pinelabs-offer-discovery-sdk
+pip install pinelabs-offer-discovery-sdk==1.0.0
 ```
 
 Import module: `pinelabs_offer_discovery`. Requires Python 3.9 or newer.
@@ -39,7 +39,6 @@ Import module: `pinelabs_offer_discovery`. Requires Python 3.9 or newer.
 
 | `env` | Endpoint |
 |---|---|
-| `OfferDiscoveryEnvironment.DEV` | `https://nxt-offer-discovery-service-dev.v2.pinepg.in/api/affordability/v2/offer/discovery` |
 | `OfferDiscoveryEnvironment.UAT` | `https://pluraluat.v2.pinepg.in/api/affordability/v2/offer/discovery` |
 | `OfferDiscoveryEnvironment.PROD` | `https://api.pluralpay.in/api/affordability/v2/offer/discovery` |
 
@@ -47,59 +46,27 @@ Environment defaults:
 
 | Env | Timeout | Retries | Initial retry delay |
 |---|---:|---:|---:|
-| `DEV` | 60000 ms | 3 | 500 ms |
 | `UAT` | 60000 ms | 3 | 500 ms |
 | `PROD` | 45000 ms | 3 | 500 ms |
 
 ## Authentication
 
-- **`PROD` / `UAT`**: You must supply a `merchantId` and a short-lived widget
-  `accessToken` (minted out-of-band). The SDK sends them as the
-  `Merchant-ID` and `Authorization: Bearer <accessToken>` headers.
-- **`DEV`**: Both `merchantId` and `accessToken` are optional. The sample
-  curl uses `Merchant-ID: 000000` and `Authorization: Bearer null`; the SDK
-  defaults the bearer to `null` when no token is supplied.
+- Supply `merchantId`, `clientId`, and `clientSecret`. The
+  SDK exchanges the credentials at the selected environment's
+  `POST /api/auth/v1/token`, caches the token per client instance, refreshes it
+  before expiry, and sends `Authorization: Bearer <accessToken>` to offer
+  discovery. You can supply a pre-minted `accessToken` instead. `merchantId`
+  is mandatory at client creation and has no SDK fallback or per-request
+  override.
 
-## Quick Start (DEV)
+The SDK always adds `"tenure": {"tenure_id": "7"}` to the Pine Labs
+request. Integrators do not need to provide a tenure value.
 
-```python
-from pinelabs_offer_discovery import (
-    Amount,
-    OfferDiscoveryClient,
-    OfferDiscoveryClientConfig,
-    OfferDiscoveryEnvironment,
-    OfferDiscoveryRequest,
-    ProductAmount,
-    ProductDetail,
-    Tenure,
-)
-
-client = OfferDiscoveryClient.create(OfferDiscoveryClientConfig(
-    env=OfferDiscoveryEnvironment.DEV,
-    merchantId="000000",
-))
-
-response = client.discover_offers(OfferDiscoveryRequest(
-    order_amount=Amount(currency="INR", value=14997000),
-    product_details=[
-        ProductDetail(
-            product_code="SAMSUNG_BRAND-3",
-            product_amount=ProductAmount(value=14997000, currency="INR"),
-        )
-    ],
-    future_date="2026-09-09",
-    tenure=Tenure(tenure_id="7"),
-))
-
-for offer in response.offers:
-    print(offer.offer_id, offer.tenure_id, offer.monthly_installment)
-
-client.close()
-```
-
-## Quick Start (UAT / PROD)
+## Quick Start
 
 ```python
+import os
+
 from pinelabs_offer_discovery import (
     Amount,
     OfferDiscoveryClient,
@@ -112,8 +79,9 @@ from pinelabs_offer_discovery import (
 
 client = OfferDiscoveryClient.create(OfferDiscoveryClientConfig(
     env=OfferDiscoveryEnvironment.PROD,
-    merchantId="<MERCHANT_ID>",
-    accessToken="<SHORT_LIVED_WIDGET_TOKEN>",
+    merchantId=os.environ["OFFER_MERCHANT_ID"],
+    clientId=os.environ["OFFER_CLIENT_ID"],
+    clientSecret=os.environ["OFFER_CLIENT_SECRET"],
 ))
 
 response = client.discover_offers(OfferDiscoveryRequest(
@@ -131,10 +99,14 @@ print(response.offers)
 client.close()
 ```
 
+Keep the client instance long-lived so the cached token is reused. A configured
+or per-request `accessToken` takes precedence over client-credentials exchange.
+Client secrets must only be used in a trusted server-side process.
+
 ## Per-request overrides
 
-`OfferDiscoveryOptions` lets you override `Request-ID`, `Merchant-ID`, and
-`accessToken` per call without mutating the shared client config:
+`OfferDiscoveryOptions` lets you override `Request-ID` and `accessToken` per
+call without mutating the shared client config:
 
 ```python
 from pinelabs_offer_discovery import OfferDiscoveryOptions
@@ -143,7 +115,6 @@ response = client.discover_offers(
     request,
     OfferDiscoveryOptions(
         requestId="ORD-7783073127",
-        merchantId="000000",
         accessToken="<rotated_widget_token>",
     ),
 )
